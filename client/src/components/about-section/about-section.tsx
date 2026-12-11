@@ -47,118 +47,112 @@ const AboutSection = () => {
                 whileInView="animate"
                 className="w-full text-start font-poppins text-xl font-light text-white"
               >
-                NeuralVisions investigates visual question answering under the
-                noisy, open-ended conditions represented by the VizWiz VQA
-                benchmark. In contrast to conventional image classification, the
-                task requires a model to interpret an image and a natural
-                language question jointly, estimate whether the image contains
-                enough information to support a valid response, and then map the
-                pair to a short answer consistent with human annotations. The
-                project is therefore centered on multimodal representation
-                learning rather than on single-modality recognition alone.
+                VizWiz is a visual question answering benchmark built from
+                photos taken by blind people. Each photo comes with a spoken
+                question, such as "What is this?" or "What is the expiration
+                date?", and ten answers from crowd workers. A model has to
+                answer the question, and it also has to recognize when the photo
+                doesn't contain the answer. That happens for about a quarter of
+                the questions.
                 <br />
                 <br />
-                VizWiz is an especially meaningful benchmark because it comes
-                from an assistive technology setting rather than from a tightly
-                curated research workflow. The images are captured by blind
-                users and paired with spoken questions about everyday objects,
-                scenes, packaging, and text. As a result, the benchmark contains
-                many images that are blurred, poorly framed, backlit, occluded,
-                or otherwise difficult to interpret. Each example is paired with
-                multiple human answers, and the benchmark explicitly evaluates
-                both answer prediction and answerability prediction. This makes
-                VizWiz a more realistic and substantially more difficult setting
-                than many cleaner VQA datasets.
+                The photos are hard to work with. Many are blurred, badly
+                framed, or taken in poor light, and the thing the person is
+                asking about is often only partly in view. Most VQA datasets are
+                built from curated photographs that rarely look like this.
+                VizWiz is much closer to what an assistive app actually sees.
                 <br />
                 <br />
-                The modeling direction used here is motivated by "Less Is More:
-                Linear Layers on CLIP Features as Powerful VizWiz Model." The
-                main claim of that work is that strong performance on VizWiz
-                does not necessarily require a deep custom fusion stack or heavy
-                end-to-end fine-tuning of a large vision-language model. A
-                strong pretrained multimodal encoder can provide the bulk of the
-                cross-modal representation, while shallow task-specific layers
-                adapt those features to the answer space, answer type, and
-                answerability objectives. This principle is the clearest
-                conceptual basis for NeuralVisions.
+                NeuralVisions follows the approach of "Less Is More: Linear
+                Layers on CLIP Features as Powerful VizWiz Model" by Deuser et
+                al. The idea is to keep a large pretrained vision-language model
+                frozen and train only a few linear layers on its features. In
+                the VizWiz 2022 challenge, this reached 60.15% accuracy and
+                83.78% average precision on answerability with no end-to-end
+                fine-tuning.
                 <br />
                 <br />
-                CLIP makes that simplification practical. Because CLIP is
-                trained contrastively on large-scale image-text pairs, it embeds
-                images and language into a shared space shaped by natural
-                language supervision rather than by a closed taxonomy of labels.
-                That property is especially useful for VizWiz, where a model may
-                need to move between object recognition, scene understanding,
-                color identification, and text-related reasoning in the same
-                prediction pipeline. CLIP is not itself a visual question
-                answering model, but it is a strong representation layer for the
-                kind of noisy, multimodal understanding required here.
+                The features come from CLIP, which OpenAI trained to match
+                images with their captions. Its image and text embeddings share
+                one space and cover a wide range of concepts. CLIP can't answer
+                questions on its own, but its embeddings already hold much of
+                what a VQA model needs to know about objects, colors, scenes,
+                and text.
                 <br />
                 <br />
-                NeuralVisions follows that recipe closely. The model uses the
-                frozen CLIP ViT-L/14@336px image encoder together with CLIP's
-                text encoder to generate feature vectors for the image and the
-                tokenized question. These vectors are flattened, concatenated,
-                normalized, and passed through a compact PyTorch head composed
-                of dropout and linear layers. The primary branch predicts the
-                answer over a fixed vocabulary of 5,410 answers. A second branch
-                predicts one of four answer types: other, number, yes/no, and
-                unanswerable. That answer-type prediction is expanded into a
-                learnable gate over the answer vocabulary so the final answer
-                logits can be biased toward more plausible regions of the label
-                space.
+                Our model encodes the photo with CLIP ViT-L/14@336px and the
+                question with CLIP's text encoder. Both encoders stay frozen. We
+                concatenate the two 768-dimensional embeddings, normalize them,
+                and pass them through a small head made of dropout and linear
+                layers. One branch picks an answer from the 5,410 answers seen
+                in training. A second branch predicts the answer type: other,
+                number, yes/no, or unanswerable. That prediction is turned into
+                a gate over the answer vocabulary, so the model can learn, for
+                example, to play down numbers when the question calls for a yes
+                or no.
                 <br />
                 <br />
-                A third branch predicts answerability as a separate binary
-                signal. During training, the model optimizes a multi-objective
-                loss consisting of answer classification loss, answer-type
-                classification loss, and binary cross-entropy loss for
-                answerability. In effect, the model is encouraged to learn not
-                only what answer is likely, but also what kind of answer should
-                be expected and whether the image-question pair is answerable in
-                the first place. This decomposition is important on VizWiz,
-                where many errors arise from unanswerable or weakly grounded
-                inputs rather than from ordinary class confusion alone.
+                A third branch predicts whether the question can be answered
+                from the photo at all. It runs alongside the answer branch and
+                doesn't change which answer the model picks. We train the three
+                branches together on the sum of their losses: cross-entropy for
+                the answer, cross-entropy for the answer type, and binary cross-
+                entropy for answerability.
                 <br />
                 <br />
-                The archived training notebook helps explain why this structure
-                is a good fit. The official VizWiz validation set is used for
-                validation, while an additional held-out test split is derived
-                from the official training data using stratification over answer
-                type and answerability. Within that setup, the most common
-                prompt by far is "What is this?", and the label distribution is
-                heavily skewed toward other and unanswerable. Those properties
-                help justify the auxiliary answer-type and answerability heads
-                rather than treating the task as a single flat classification
-                problem.
+                We trained on the official VizWiz training set, minus 5% that we
+                held out as a test set, stratified by answer type and
+                answerability. The official validation set served as a second,
+                independent check. The data is heavily skewed. Two thirds of the
+                training questions have the answer type "other", 27% are
+                unanswerable, and "What is this?" alone comes up more than 2,500
+                times. We trained for 20 epochs with Adam, a learning rate of
+                0.0005, and a batch size of 32.
                 <br />
                 <br />
-                In the archived CLIP-based experiment, the model reached 0.607
-                VizWiz accuracy on validation, 0.672 VizWiz accuracy on the
-                held-out test split, and 0.803 weighted average precision for
-                answerability. For a design that keeps the CLIP backbone frozen
-                and limits the learned task head to relatively shallow layers,
-                these results support the central premise that representation
-                quality and task decomposition can matter more than
-                architectural depth alone. The model performs best when the
-                pretrained embedding space already captures enough cross-modal
-                structure for lightweight adaptation to succeed.
+                The deployed model reaches a VizWiz accuracy of 0.597 on the
+                official validation set and 0.672 on our held-out split. Its
+                average precision for spotting unanswerable questions is 0.804
+                on validation and 0.803 on the held-out split. We trust the
+                validation numbers more. The held-out split comes from the same
+                pool as the training data, while the validation set has a
+                different mix of questions: 32% of them are unanswerable,
+                compared with 27% in training. The model also overfits.
+                Validation accuracy stopped improving after about 8 epochs and
+                validation loss was lowest at epoch 12, but the deployed weights
+                are from epoch 20.
                 <br />
                 <br />
-                The principal limitations of this approach follow directly from
-                its simplicity. The answer space is fixed rather than
-                generative, so the model cannot produce novel free-form answers
-                outside the learned vocabulary. The shallow head also depends
-                heavily on the quality of CLIP features and therefore inherits
-                CLIP's strengths and weaknesses, including sensitivity to severe
-                image degradation and imperfect handling of visually embedded
-                text.
+                These numbers come with caveats, and they probably overstate how
+                well the model does. Our evaluation skips any question whose
+                most common answer never appeared in training, because the model
+                has no way to produce it. Most of those questions would have
+                scored zero. We also compute the VizWiz accuracy metric in a
+                simplified way, over all ten annotators at once instead of
+                averaging over subsets of nine, and we don't normalize answers
+                the way the official evaluation does. All of this comes from a
+                single training run. Deuser et al. report 0.602 accuracy and
+                0.838 average precision on the challenge test set, but the
+                splits and metrics differ, so the two sets of numbers can't be
+                compared directly.
                 <br />
                 <br />
-                Even so, NeuralVisions shows that a frozen multimodal encoder, a
-                small amount of task-specific supervision, and a carefully
-                structured objective can form a credible baseline for
-                accessibility-oriented visual question answering.
+                The approach has limits of its own. The model chooses from a
+                fixed list of answers, so it can never give an answer it didn't
+                see in training. It learns from only the most common of the ten
+                answers for each question and ignores the other nine. And
+                because CLIP stays frozen, the model inherits CLIP's weak spots,
+                including badly degraded photos and reading text in images. That
+                last one matters on VizWiz, where people often ask what a label
+                or a screen says.
+                <br />
+                <br />
+                Still, it's a useful baseline. A frozen CLIP model with a few
+                linear layers lands in the same range as the published results
+                for this approach, and training only touches a small head on
+                precomputed features. The next steps are clear: score every
+                question with the official evaluation code, keep the best
+                checkpoint, and train on all ten answers instead of one.
               </motion.p>
               <hr className="h-px w-full border-none bg-muted" />
               <motion.div
@@ -171,7 +165,7 @@ const AboutSection = () => {
               >
                 <a
                   target="_blank"
-                  href="/assets/files/Pattern Recognition - Visual Question Answering.pdf"
+                  href="/assets/files/Visual Question Answering on VizWiz with Frozen CLIP Features and a Gated Linear Head.pdf"
                   className="flex items-center justify-start gap-1 text-start font-poppins text-base font-light text-white underline lg:justify-center lg:text-center"
                 >
                   Read our paper
