@@ -51,8 +51,9 @@ jobs:
                   cp .huggingface/README.md .hf-space-build/README.md
 
             - name: Sync Space to Hugging Face Hub
-              uses: huggingface/hub-sync@v0.1.0
+              uses: huggingface/hub-sync@v0.3.0
               with:
+                  hf_version: "2.7.0"
                   github_repo_id: ${{ github.repository }}
                   huggingface_repo_id: ${{ vars.HUGGINGFACE_SPACE_REPOSITORY_ID }}
                   hf_token: ${{ secrets.HUGGINGFACE_ACCESS_TOKEN }}
