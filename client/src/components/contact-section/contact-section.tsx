@@ -2,6 +2,8 @@ import { motion } from "framer-motion";
 import Container from "@/components/container";
 import SectionHeader from "@/components/section-header";
 import ContentPadding from "@/components/content-padding";
+import ContactInformation from "@/components/contact-information";
+import { contactData } from "@/data";
 
 const contentVariants = {
   initial: {
@@ -14,23 +16,36 @@ const contentVariants = {
   },
 };
 
-const disclaimerVariants = {
+const informationVariants = {
   initial: {
     opacity: 0,
+    x: -40,
   },
   animate: {
     opacity: 1,
+    x: 0,
   },
 };
 
-const transition = {
+const contentTransition = {
   type: "tween",
   duration: 0.4,
 };
 
-const viewport = {
+const informationTransition = {
+  type: "tween",
+  duration: 0.4,
+  staggerChildren: 0.2,
+};
+
+const contentViewport = {
   once: true,
   amount: "all" as const,
+};
+
+const informationViewport = {
+  once: true,
+  amount: "some" as const,
 };
 
 const ContactSection = () => {
@@ -50,8 +65,8 @@ const ContactSection = () => {
             <div className="flex w-full flex-col items-center justify-center gap-4">
               <motion.p
                 variants={contentVariants}
-                transition={transition}
-                viewport={viewport}
+                transition={contentTransition}
+                viewport={contentViewport}
                 initial="initial"
                 whileInView="animate"
                 className="w-full text-start font-poppins text-xl font-light text-white"
@@ -64,16 +79,25 @@ const ContactSection = () => {
                 interest in the field.
               </motion.p>
               <hr className="h-px w-full border-none bg-muted" />
-              <motion.h4
-                variants={disclaimerVariants}
-                transition={transition}
-                viewport={viewport}
+              <motion.div
+                variants={informationVariants}
+                transition={informationTransition}
+                viewport={informationViewport}
                 initial="initial"
                 whileInView="animate"
-                className="py-6 font-poppins text-[calc(1.375rem_+_1.5vw)] font-light leading-[1.2] text-white xl:text-[2.5rem]"
+                className="grid w-full grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4"
               >
-                Coming Soon...
-              </motion.h4>
+                {contactData.map((contact) => (
+                  <motion.div
+                    key={contact.name}
+                    variants={informationVariants}
+                    transition={informationTransition}
+                    className="w-full"
+                  >
+                    <ContactInformation {...contact} />
+                  </motion.div>
+                ))}
+              </motion.div>
             </div>
           </ContentPadding>
         </div>
